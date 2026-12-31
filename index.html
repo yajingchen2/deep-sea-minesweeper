@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07192b">
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#07192b">
 <title>深海扫雷</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{margin:0;background:radial-gradient(ellipse at top,#144562,#07192b 46%);color:#effcff;font:15px system-ui,sans-serif;overflow:hidden}
-main{max-width:860px;margin:auto;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:10px;padding:calc(10px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+main{max-width:860px;margin:auto;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:10px;padding:calc(10px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));touch-action:manipulation}
 header,section,nav,button,.pair{display:flex;align-items:center;gap:8px}
 header,section,nav{justify-content:space-between}
 h1{font-size:23px;letter-spacing:2px;margin:0;white-space:nowrap}
@@ -17,10 +18,10 @@ small{color:#9ec4d6;font-size:12px}
 b{display:block;font:bold 23px monospace;color:#76f2da}
 #left{color:#ffcb69}
 #map{width:59px;height:64px;cursor:crosshair;touch-action:none}
-#sea{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;border-radius:14px;border:2px solid #31617a;background:#071e32;touch-action:pan-x pan-y}
+#sea{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;border-radius:14px;border:2px solid #31617a;background:#071e32;touch-action:manipulation}
 #sea::-webkit-scrollbar{display:none}
-#grid{display:grid;width:max-content;gap:2px;padding:2px}
-i{display:grid;place-items:center;border-radius:15%;background:linear-gradient(150deg,#23577a,#164363);box-shadow:inset 0 1px #407496,inset 0 -3px #103450;font:bold 1em system-ui;font-style:normal;cursor:pointer}
+#grid{display:grid;width:max-content;gap:2px;padding:2px;touch-action:manipulation}
+i{display:grid;place-items:center;border-radius:15%;background:linear-gradient(150deg,#23577a,#164363);box-shadow:inset 0 1px #407496,inset 0 -3px #103450;font:bold 1em system-ui;font-style:normal;cursor:pointer;touch-action:manipulation}
 .open{background:#0e2c42;box-shadow:none}
 .hit{background:#d94d5c}
 .flag{color:#ffc252}
@@ -173,6 +174,17 @@ $('ping').onclick=()=>{
 }
 function cancelPress(){clearTimeout(timer);press=null}
 sea.oncontextmenu=e=>e.preventDefault()
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false})
+let lastTap=0
+document.addEventListener('touchend',e=>{
+ if(e.touches.length)return
+ let now=Date.now(),double=now-lastTap<350
+ lastTap=now
+ if(!double||e.target.closest('select'))return
+ e.preventDefault()
+ let b=e.target.closest('button')
+ if(b&&!b.disabled)b.click()
+},{passive:false})
 sea.onpointerdown=e=>{
  cancelPress()
  let el=e.target.closest('i')
