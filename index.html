@@ -34,6 +34,9 @@ nav button{flex:1;padding:0 4px}
 nav:last-child button{height:54px;font-size:17px}
 [aria-pressed=true]{background:#68ead1;color:#05283a;border-color:transparent}
 #mark[aria-pressed=true]{background:#ffcb69}
+#modebar button{transition:flex .25s,background .25s}
+#modebar button[aria-pressed=true]{flex:1.7}
+i.pressing{transform:scale(.86);box-shadow:inset 0 0 0 3px #ffe27a}
 #ping{flex:2;color:#74efdb}
 #size{font:14px monospace;width:40px;text-align:center}
 svg{flex-shrink:0}
@@ -48,7 +51,7 @@ svg{flex-shrink:0}
 <div id="sea"><div id="grid"></div></div>
 <div role="status" id="note"></div>
 <nav><button id="minus" aria-label="缩小">－</button><span id="size"></span><button id="plus" aria-label="放大">＋</button><button id="ping"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="5"/><path d="M12 12 19 5"/></svg><span id="count"></span></button><button id="reset">重开</button></nav>
-<nav><button id="dig"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M11 13 18 6m-3-3 6 6M3 21q-1-8 5-12l7 7q-4 6-12 5Z"/></svg>挖开</button><button id="mark"><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M4 2h2l15 6-15 6v8H4Z"/></svg>插旗</button></nav>
+<nav id="modebar"><button id="dig"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M11 13 18 6m-3-3 6 6M3 21q-1-8 5-12l7 7q-4 6-12 5Z"/></svg>挖开</button><button id="mark"><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M4 2h2l15 6-15 6v8H4Z"/></svg>插旗</button></nav>
 </main>
 <script>
 const $=id=>document.getElementById(id),sea=$('sea'),grid=$('grid'),map=$('map'),ctx=map.getContext('2d')
@@ -89,10 +92,11 @@ function update(){
  chart()
 }
 function choose(f){
+ if(mode!==undefined&&mode!==f)navigator.vibrate?.(12)
  mode=f;aiming=false
  $('dig').setAttribute('aria-pressed',!f)
  $('mark').setAttribute('aria-pressed',f)
- if(state<2)say(f?'点按插旗或撤旗 · 切回挖开继续探索':'点按挖开 · 长按插旗 · 拖动查看海域')
+ if(state<2)say(f?'插旗模式 · 点按插旗/撤旗 · 左右滑底部栏切换':'挖开模式 · 点按挖开 · 长按插旗 · 点数字展开周围')
 }
 function zoom(d){
  let x=(sea.scrollLeft+sea.clientWidth/2)/s,y=(sea.scrollTop+sea.clientHeight/2)/s
@@ -148,7 +152,12 @@ function rewards(){
  return msgs.join(' · ')
 }
 function dig(i){
- if(state>1||a[i].f||a[i].o)return
+ if(state>1||a[i].f)return
+ if(a[i].o){
+ if(a[i].n&&near(i).filter(j=>a[j].f).length===a[i].n)near(i).forEach(j=>{if(!a[j].o&&!a[j].f)dig(j)})
+ else if(a[i].n)say('周围旗帜数与数字一致时，点数字可一键展开周围')
+ return
+ }
  if(!state)seed(i)
  if(a[i].b){
  if(shield>0){
@@ -215,7 +224,7 @@ $('ping').onclick=()=>{
  say(aiming?'点一个位置作为声呐中心：扫描 7×7，探开安全格并短暂标出水雷':'已取消声呐扫描')
  update()
 }
-function cancelPress(){clearTimeout(timer);press=null}
+function cancelPress(){clearTimeout(timer);if(press)a[press.i].el.classList.remove('pressing');press=null}
 sea.oncontextmenu=e=>e.preventDefault()
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false})
 let lastTap=0
@@ -237,7 +246,7 @@ sea.onpointerdown=e=>{
  if(e.button!==0)return
  sea.setPointerCapture(e.pointerId)
  press={i,x:e.clientX,y:e.clientY,l:sea.scrollLeft,t:sea.scrollTop,id:e.pointerId}
- if(!aiming)timer=setTimeout(()=>{cancelPress();toggle(i)},470)
+ if(!aiming&&!a[i].o){el.classList.add('pressing');timer=setTimeout(()=>{cancelPress();toggle(i)},330)}
 }
 sea.onpointermove=e=>{
  if(!press||press.id!==e.pointerId)return
@@ -248,12 +257,20 @@ sea.onpointermove=e=>{
 sea.onpointercancel=cancelPress
 sea.onpointerup=e=>{
  let p=press;cancelPress()
- if(p&&!p.drag&&p.id===e.pointerId)(aiming?scan:mode?toggle:dig)(p.i)
+ if(p&&!p.drag&&p.id===e.pointerId)(aiming?scan:a[p.i].o?dig:mode?toggle:dig)(p.i)
 }
 sea.onscroll=chart;window.onresize=chart;window.onblur=cancelPress
 map.onpointerdown=e=>{let r=map.getBoundingClientRect();center(w*(e.clientX-r.left)/r.width,h*(e.clientY-r.top)/r.height)}
 $('level').onchange=$('reset').onclick=reset
-$('dig').onclick=()=>choose(false);$('mark').onclick=()=>choose(true)
+let swipeX=null,swipeAt=0
+$('modebar').onpointerdown=e=>swipeX=e.clientX
+$('modebar').onpointerup=e=>{
+ if(swipeX===null)return
+ let dx=e.clientX-swipeX;swipeX=null
+ if(Math.abs(dx)>28){swipeAt=Date.now();choose(dx>0)}
+}
+$('dig').onclick=()=>{if(Date.now()-swipeAt>300)choose(false)}
+$('mark').onclick=()=>{if(Date.now()-swipeAt>300)choose(true)}
 $('minus').onclick=()=>zoom(-4);$('plus').onclick=()=>zoom(4)
 reset()
 </script></html>
